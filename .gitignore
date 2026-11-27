@@ -1,0 +1,7 @@
+node_modules/
+dist/
+brick-breaker.sqlite
+brick-breaker.sqlite-shm
+brick-breaker.sqlite-wal
+playwright-report/
+test-results/

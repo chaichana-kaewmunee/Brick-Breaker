@@ -1,0 +1,31 @@
+{
+  "name": "brick-breaker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k \"bun --hot src/server/index.ts\" \"vite --host 0.0.0.0\"",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.server.json && tsc -p tsconfig.e2e.json && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "start:server": "bun src/server/index.ts",
+    "test": "bun test",
+    "dev:e2e": "concurrently -k \"bun --hot src/server/index.ts\" \"vite --host 127.0.0.1 --port 5174 --strictPort --mode e2e\"",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "elysia": "^1.3.21",
+    "phaser": "^3.90.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.6",
+    "@types/react-dom": "^19.1.6",
+    "@playwright/test": "^1.56.1",
+    "@vitejs/plugin-react": "^4.4.1",
+    "bun-types": "^1.2.12",
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}
