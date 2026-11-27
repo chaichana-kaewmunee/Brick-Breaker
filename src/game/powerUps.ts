@@ -1,4 +1,4 @@
-export type PowerUpType = 'wide' | 'slow' | 'life';
+export type PowerUpType = 'wide' | 'slow' | 'life' | 'double';
 export type TimedPowerUpType = Exclude<PowerUpType, 'life'>;
 
 export const POWER_UP_DROP_CHANCE = 0.18;
@@ -9,9 +9,10 @@ export const POWER_UP_PRESENTATION: Record<PowerUpType, { icon: string; label: s
   wide: { icon: '↔', label: 'แท่นกว้าง' },
   slow: { icon: '◷', label: 'ลูกบอลช้า' },
   life: { icon: '♥', label: 'เพิ่มชีวิต' },
+  double: { icon: '★', label: 'คะแนน x2' },
 };
 
-const DROP_TYPES: readonly PowerUpType[] = ['wide', 'slow', 'life'];
+const DROP_TYPES: readonly PowerUpType[] = ['wide', 'slow', 'life', 'double'];
 
 export function rollPowerUp(random: () => number = Math.random): PowerUpType | null {
   const roll = random();

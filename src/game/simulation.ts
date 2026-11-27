@@ -65,6 +65,7 @@ export interface SimulationState {
   tickCount: number;
   slowRemainingMs: number;
   wideRemainingMs: number;
+  doubleRemainingMs: number;
   nextPowerUpId: number;
   bricks: SimulationBrick[];
   powerUps: SimulationPowerUp[];
@@ -95,6 +96,7 @@ export function createGameState(seed: number): SimulationState {
     tickCount: 0,
     slowRemainingMs: 0,
     wideRemainingMs: 0,
+    doubleRemainingMs: 0,
     nextPowerUpId: 1,
     bricks: createBricks(1),
     powerUps: [],
@@ -105,6 +107,7 @@ export function getActivePowerUps(state: SimulationState): TimedPowerUpType[] {
   const active: TimedPowerUpType[] = [];
   if (state.wideRemainingMs > 0) active.push('wide');
   if (state.slowRemainingMs > 0) active.push('slow');
+  if (state.doubleRemainingMs > 0) active.push('double');
   return active;
 }
 
@@ -213,6 +216,7 @@ function updateEffects(state: SimulationState) {
   const previousSlow = state.slowRemainingMs;
   state.slowRemainingMs = Math.max(0, state.slowRemainingMs - SIMULATION_STEP_MS);
   state.wideRemainingMs = Math.max(0, state.wideRemainingMs - SIMULATION_STEP_MS);
+  state.doubleRemainingMs = Math.max(0, state.doubleRemainingMs - SIMULATION_STEP_MS);
   if (previousSlow > 0 && state.slowRemainingMs === 0) {
     state.ballVelocityX /= SLOW_BALL_MULTIPLIER;
     state.ballVelocityY /= SLOW_BALL_MULTIPLIER;
@@ -254,6 +258,8 @@ function collectPowerUp(
       state.ballVelocityY *= SLOW_BALL_MULTIPLIER;
     }
     state.slowRemainingMs = POWER_UP_DURATION_MS;
+  } else if (powerUp.type === 'double') {
+    state.doubleRemainingMs = POWER_UP_DURATION_MS;
   } else {
     state.lives = addLife(Math.min(state.lives, MAX_LIVES));
   }
@@ -356,7 +362,7 @@ function hitBrick(
     }
 
     state.bricks.splice(index, 1);
-    state.score += 10;
+    state.score += state.doubleRemainingMs > 0 ? 20 : 10;
     maybeDropPowerUp(state, brick.x, brick.y);
     events.push({ type: 'brick-hit', x: brick.x, y: brick.y, color: brick.color });
     if (state.bricks.length === 0) clearLevel(state, events);
@@ -366,7 +372,7 @@ function hitBrick(
 
 function maybeDropPowerUp(state: SimulationState, x: number, y: number) {
   if (nextRandom(state) >= POWER_UP_DROP_CHANCE) return;
-  const types: readonly PowerUpType[] = ['wide', 'slow', 'life'];
+  const types: readonly PowerUpType[] = ['wide', 'slow', 'life', 'double'];
   const roll = nextRandom(state);
   const index = Math.floor(roll * types.length);
   state.powerUps.push({ id: state.nextPowerUpId, type: types[index], x, y });
@@ -423,6 +429,7 @@ function resetPowerUps(state: SimulationState) {
   }
   state.slowRemainingMs = 0;
   state.wideRemainingMs = 0;
+  state.doubleRemainingMs = 0;
   state.powerUps = [];
 }
 

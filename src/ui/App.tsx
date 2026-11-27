@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import Phaser from 'phaser';
 import {
   BrickBreakerScene,
@@ -8,8 +8,12 @@ import {
   type GameSession,
   type GameSnapshot,
 } from '../game/BrickBreakerScene';
+import { LEVELS } from '../game/levels';
 import { POWER_UP_PRESENTATION } from '../game/powerUps';
 import { isE2ETestMode } from '../game/e2eMode';
+import { getLocalizedError, translations, type Language } from './translations';
+
+const LANGUAGE_STORAGE_KEY = 'brick-breaker-language';
 
 interface ScoreEntry {
   id: number;
@@ -23,26 +27,42 @@ const initialSnapshot: GameSnapshot = {
   score: 0,
   lives: 3,
   level: 1,
-  maxLevel: 3,
+  maxLevel: LEVELS.length,
   activePowerUps: [],
 };
 
 async function fetchScores(): Promise<ScoreEntry[]> {
   const response = await fetch('/api/scores');
-  if (!response.ok) throw new Error('โหลดตารางคะแนนไม่สำเร็จ');
+  if (!response.ok) throw new Error('scoresLoadFailed');
   return response.json() as Promise<ScoreEntry[]>;
 }
 
 async function createGameSession(): Promise<GameSession> {
   const response = await fetch('/api/game-sessions', { method: 'POST' });
-  if (!response.ok) throw new Error('เริ่มเกมไม่ได้ กรุณาลองอีกครั้ง');
+  if (!response.ok) {
+    throw new Error(response.status === 429 ? 'sessionRateLimited' : 'sessionCreateFailed');
+  }
   return response.json() as Promise<GameSession>;
+}
+
+function getInitialLanguage(): Language {
+  if (typeof window === 'undefined') return 'th';
+  return window.localStorage.getItem(LANGUAGE_STORAGE_KEY) === 'en' ? 'en' : 'th';
 }
 
 export default function App() {
   const gameHost = useRef<HTMLDivElement>(null);
   const game = useRef<Phaser.Game | null>(null);
   const mutedRef = useRef(false);
+  const [language, setLanguage] = useState<Language>(getInitialLanguage);
+  const languageRef = useRef(language);
+  languageRef.current = language;
+  const text = translations[language];
+  const [highScore, setHighScore] = useState<number>(() => {
+    if (typeof window === 'undefined') return 0;
+    const saved = Number(window.localStorage.getItem('brick-breaker-high-score') ?? '0');
+    return Number.isFinite(saved) && saved > 0 ? saved : 0;
+  });
   const sessionRef = useRef<GameSession | null>(null);
   const appliedSessionRef = useRef<string | null>(null);
   const sceneReadyRef = useRef(false);
@@ -57,12 +77,17 @@ export default function App() {
   const [sessionReady, setSessionReady] = useState(false);
   const [finishedRun, setFinishedRun] = useState<FinishedRun | null>(null);
 
+  useEffect(() => {
+    document.documentElement.lang = language;
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+  }, [language]);
+
   const refreshScores = useCallback(async () => {
     try {
       setScores(await fetchScores());
       setScoresError('');
     } catch (error) {
-      setScoresError(error instanceof Error ? error.message : 'เกิดข้อผิดพลาด');
+      setScoresError(getLocalizedError(error, languageRef.current));
     }
   }, []);
 
@@ -83,7 +108,7 @@ export default function App() {
       }
     } catch (error) {
       sessionRef.current = null;
-      setSessionError(error instanceof Error ? error.message : 'เริ่มเกมไม่ได้');
+      setSessionError(getLocalizedError(error, languageRef.current));
     } finally {
       setCreatingSession(false);
     }
@@ -150,6 +175,14 @@ export default function App() {
     };
   }, [beginNewGame, refreshScores]);
 
+  useEffect(() => {
+    if (snapshot.score <= highScore) return;
+    setHighScore(snapshot.score);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('brick-breaker-high-score', String(snapshot.score));
+    }
+  }, [snapshot.score, highScore]);
+
   function toggleMuted() {
     const next = !mutedRef.current;
     mutedRef.current = next;
@@ -157,10 +190,10 @@ export default function App() {
     game.current?.events.emit('set-muted', next);
   }
 
-  async function submitScore(event: FormEvent<HTMLFormElement>) {
+  async function submitScore(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!finishedRun?.replay) {
-      setScoresError('ไม่พบข้อมูลการเล่นที่ตรวจสอบได้ กรุณาเริ่มเกมใหม่');
+      setScoresError(text.errors.replayUnavailable);
       return;
     }
     setSaving(true);
@@ -178,12 +211,12 @@ export default function App() {
       });
       if (!response.ok) {
         const result = (await response.json()) as { error?: string };
-        throw new Error(result.error ?? 'บันทึกคะแนนไม่สำเร็จ');
+        throw new Error(result.error ?? 'scoreSubmitFailed');
       }
       setPlayerName('');
       await refreshScores();
     } catch (error) {
-      setScoresError(error instanceof Error ? error.message : 'เกิดข้อผิดพลาด');
+      setScoresError(getLocalizedError(error, languageRef.current));
     } finally {
       setSaving(false);
     }
@@ -192,57 +225,76 @@ export default function App() {
   const finished = snapshot.status === 'won' || snapshot.status === 'lost';
 
   return (
-    <main className="page-shell">
+    <main className="page-shell" lang={language}>
       <header className="site-header">
-        <a className="brand" href="/" aria-label="Brick Breaker home">
+        <a className="brand" href="/" aria-label={text.brandLabel}>
           <span className="brand-mark">B</span>
           <span>NEON<span className="brand-accent">ARCADE</span></span>
         </a>
-        <span className="header-note">CLASSIC BRICK BREAKER</span>
+        <div className="header-tools">
+          <span className="header-note">{text.tagline}</span>
+          <div className="language-switch" role="group" aria-label={text.languageLabel}>
+            <button
+              type="button"
+              aria-pressed={language === 'th'}
+              onClick={() => setLanguage('th')}
+            >
+              ไทย
+            </button>
+            <button
+              type="button"
+              aria-pressed={language === 'en'}
+              onClick={() => setLanguage('en')}
+            >
+              English
+            </button>
+          </div>
+        </div>
       </header>
 
-      <section className="game-layout" aria-label="Brick Breaker game">
+      <section className="game-layout" aria-label={text.gameLabel}>
         <div className="game-column">
           <div className="game-heading">
             <div>
-              <p className="eyebrow">READY PLAYER ONE</p>
+              <p className="eyebrow">{text.eyebrow}</p>
               <h1>Brick <span>Breaker</span></h1>
             </div>
             <div className="game-actions">
               <button
                 className="icon-button mute-button"
                 type="button"
-                aria-label={muted ? 'เปิดเสียง' : 'ปิดเสียง'}
+                aria-label={muted ? text.unmute : text.mute}
                 aria-pressed={muted}
                 onClick={toggleMuted}
               >
                 <span aria-hidden="true">{muted ? '♩̸' : '♫'}</span>
-                <span>{muted ? 'เสียงปิด' : 'เสียงเปิด'}</span>
+                <span>{muted ? text.soundOff : text.soundOn}</span>
               </button>
               <button
                 className="icon-button"
                 type="button"
-                aria-label="เริ่มเกมใหม่"
+                aria-label={text.newGame}
                 disabled={creatingSession || !sessionReady}
                 onClick={() => void beginNewGame()}
               >
-                ↻ <span>เริ่มใหม่</span>
+                ↻ <span>{text.newGame}</span>
               </button>
             </div>
           </div>
 
           <div className="game-frame">
             <div className="game-stats" aria-live="polite">
-              <div><span>SCORE</span><strong>{String(snapshot.score).padStart(4, '0')}</strong></div>
-              <div><span>LIVES</span><strong className="lives">{'♥ '.repeat(snapshot.lives).trim() || '—'}</strong></div>
-              <div><span>LEVEL</span><strong>{String(snapshot.level).padStart(2, '0')} / {String(snapshot.maxLevel).padStart(2, '0')}</strong></div>
+              <div><span>{text.score}</span><strong>{String(snapshot.score).padStart(4, '0')}</strong></div>
+              <div><span>{text.highScore}</span><strong>{String(Math.max(highScore, snapshot.score)).padStart(4, '0')}</strong></div>
+              <div><span>{text.lives}</span><strong className="lives">{'♥ '.repeat(snapshot.lives).trim() || '—'}</strong></div>
+              <div><span>{text.level}</span><strong>{String(snapshot.level).padStart(2, '0')} / {String(snapshot.maxLevel).padStart(2, '0')}</strong></div>
             </div>
             <div className="powerup-hud" aria-live="polite">
-              <span className="powerup-title">POWER-UPS</span>
-              {snapshot.activePowerUps.length === 0 && <span className="powerup-empty">เก็บไอเทมเพื่อรับพลังพิเศษ</span>}
+              <span className="powerup-title">{text.powerUps}</span>
+              {snapshot.activePowerUps.length === 0 && <span className="powerup-empty">{text.powerUpHint}</span>}
               {snapshot.activePowerUps.map((type) => (
                 <span className={`powerup-chip powerup-${type}`} key={type}>
-                  {POWER_UP_PRESENTATION[type].icon} {POWER_UP_PRESENTATION[type].label}
+                  {POWER_UP_PRESENTATION[type].icon} {text.powerUpLabels[type]}
                 </span>
               ))}
             </div>
@@ -252,55 +304,55 @@ export default function App() {
               {snapshot.status === 'ready' && (
                 <div className="game-overlay">
                   <span className="overlay-icon">✦</span>
-                  <h2>{snapshot.lives === 3 ? 'พร้อมหรือยัง?' : 'เสียลูกบอล!'}</h2>
-                  <p>ใช้เมาส์หรือปุ่ม ← → เพื่อเลื่อนแท่น</p>
+                  <h2>{snapshot.lives === 3 ? text.readyTitle : text.ballLostTitle}</h2>
+                  <p>{text.controls}</p>
                   <button
                     type="button"
                     className="primary-button"
                     disabled={creatingSession || !sessionReady}
                     onClick={() => game.current?.events.emit('launch')}
                   >
-                    เริ่มเล่น <span>→</span>
+                    {text.startGame} <span>→</span>
                   </button>
-                  <small>หรือกด SPACE เพื่อปล่อยลูกบอล</small>
+                  <small>{text.spaceToLaunch}</small>
                 </div>
               )}
               {snapshot.status === 'level-complete' && (
                 <div className="game-overlay">
                   <span className="overlay-icon">✦</span>
-                  <h2>ผ่านด่าน {snapshot.level} แล้ว!</h2>
-                  <p>ด่านถัดไปจะเร็วขึ้น เตรียมตัวให้พร้อม</p>
+                  <h2>{text.levelPassed(snapshot.level)}</h2>
+                  <p>{text.nextLevelHint}</p>
                   <button
                     type="button"
                     className="primary-button"
                     onClick={() => game.current?.events.emit('advance-level')}
                   >
-                    ไปด่าน {snapshot.level + 1} <span>→</span>
+                    {text.goToLevel(snapshot.level + 1)} <span>→</span>
                   </button>
                 </div>
               )}
               {finished && (
                 <div className="game-overlay">
                   <span className="overlay-icon">{snapshot.status === 'won' ? '✦' : '♡'}</span>
-                  <h2>{snapshot.status === 'won' ? 'ยอดเยี่ยม!' : 'จบเกมแล้ว'}</h2>
-                  <p>คะแนนของคุณ <strong>{snapshot.score}</strong></p>
+                  <h2>{snapshot.status === 'won' ? text.wonTitle : text.lostTitle}</h2>
+                  <p>{text.yourScore} <strong>{snapshot.score}</strong></p>
                   {snapshot.score > 0 && finishedRun?.replay && (
                     <form className="score-form" onSubmit={submitScore}>
                       <input
-                        aria-label="ชื่อผู้เล่น"
+                        aria-label={text.playerName}
                         maxLength={16}
                         onChange={(event) => setPlayerName(event.target.value)}
-                        placeholder="ชื่อของคุณ"
+                        placeholder={text.playerNamePlaceholder}
                         required
                         value={playerName}
                       />
                       <button className="primary-button" disabled={saving} type="submit">
-                        {saving ? 'กำลังบันทึก…' : 'บันทึกคะแนน'}
+                        {saving ? text.savingScore : text.saveScore}
                       </button>
                     </form>
                   )}
                   {snapshot.score > 0 && !finishedRun?.replay && (
-                    <p className="error-message">ไม่พบข้อมูลการเล่นที่ตรวจสอบได้ กรุณาเริ่มเกมใหม่</p>
+                    <p className="error-message">{text.replayUnavailable}</p>
                   )}
                   <button
                     type="button"
@@ -308,20 +360,20 @@ export default function App() {
                     disabled={creatingSession}
                     onClick={() => void beginNewGame()}
                   >
-                    เล่นอีกครั้ง
+                    {text.playAgain}
                   </button>
                 </div>
               )}
             </div>
           </div>
-          <p className="control-hint">เลื่อนเมาส์หรือใช้ <kbd>←</kbd> <kbd>→</kbd> · กด <kbd>SPACE</kbd> เพื่อปล่อยลูกบอล</p>
-          <div className="powerup-legend" aria-label="คำอธิบายไอเทม">
+          <p className="control-hint">{text.controlHint}</p>
+          <div className="powerup-legend" aria-label={text.powerUpLegend}>
             {(['wide', 'slow', 'life'] as const).map((type) => (
               <span key={type}>
                 <strong className={`powerup-icon powerup-${type}`}>
                   {POWER_UP_PRESENTATION[type].icon}
                 </strong>
-                {POWER_UP_PRESENTATION[type].label}
+                {text.powerUpLabels[type]}
               </span>
             ))}
           </div>
@@ -330,13 +382,17 @@ export default function App() {
         <aside className="leaderboard">
           <div className="leaderboard-title">
             <div>
-              <p className="eyebrow">HALL OF FAME</p>
-              <h2>คะแนนสูงสุด</h2>
+              <p className="eyebrow">{text.leaderboardEyebrow}</p>
+              <h2>{text.leaderboardTitle}</h2>
             </div>
             <span className="trophy">♛</span>
           </div>
           <div className="leaderboard-list">
-            {scores.length === 0 && !scoresError && <p className="empty-state">ยังไม่มีคะแนน<br />มาเป็นคนแรกกันเลย!</p>}
+            {scores.length === 0 && !scoresError && (
+              <p className="empty-state">
+                {text.leaderboardEmptyTitle}<br />{text.leaderboardEmptyDescription}
+              </p>
+            )}
             {scores.map((entry, index) => (
               <div className={`score-row ${index === 0 ? 'top-score' : ''}`} key={entry.id}>
                 <span className="rank">{String(index + 1).padStart(2, '0')}</span>
@@ -347,13 +403,13 @@ export default function App() {
             {scoresError && <p className="error-message">{scoresError}</p>}
           </div>
           <div className="leaderboard-footer">
-            <span className="online-dot" /> TOP 10 PLAYERS
+            <span className="online-dot" /> {text.topPlayers}
           </div>
         </aside>
       </section>
 
       <footer className="site-footer">
-        <span>BUILT FOR THE LOVE OF ARCADE</span>
+        <span>{text.footer}</span>
         <span>PHASER · REACT · BUN</span>
       </footer>
     </main>

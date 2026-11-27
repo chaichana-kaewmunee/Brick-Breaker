@@ -220,7 +220,13 @@ if (Bun.env.E2E_TESTS === 'true') {
   app.post('/api/__e2e/shutdown', () => {
     clearInterval(sessionCleanupTimer);
     setTimeout(() => {
-      void app.stop().then(() => db.close());
+      try {
+        db.close();
+        process.exit(0);
+      } catch (error) {
+        console.error('E2E server shutdown failed', error);
+        process.exit(1);
+      }
     }, 100);
     return { status: 'stopping' };
   });

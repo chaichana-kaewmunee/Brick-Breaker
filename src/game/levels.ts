@@ -39,6 +39,30 @@ export const LEVELS: readonly LevelDefinition[] = [
       '0011111100',
     ],
   },
+  {
+    name: 'Fortress',
+    ballSpeed: 495,
+    layout: [
+      '1101111011',
+      '1111111111',
+      '1011001101',
+      '1111111111',
+      '1011111101',
+      '1100110011',
+    ],
+  },
+  {
+    name: 'Crown',
+    ballSpeed: 540,
+    layout: [
+      '1000110001',
+      '1101111011',
+      '1111111111',
+      '1111111111',
+      '0111111110',
+      '0011111100',
+    ],
+  },
 ];
 
 export function getLevelDefinition(level: number): LevelDefinition {

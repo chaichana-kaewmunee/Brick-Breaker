@@ -31,7 +31,9 @@ describe('level progression', () => {
   it('moves to the next level and wins only when the final level is cleared', () => {
     expect(getLevelClearResult(1)).toEqual({ status: 'level-complete', nextLevel: 2 });
     expect(getLevelClearResult(2)).toEqual({ status: 'level-complete', nextLevel: 3 });
-    expect(getLevelClearResult(3)).toEqual({ status: 'won', nextLevel: null });
+    expect(getLevelClearResult(3)).toEqual({ status: 'level-complete', nextLevel: 4 });
+    expect(getLevelClearResult(4)).toEqual({ status: 'level-complete', nextLevel: 5 });
+    expect(getLevelClearResult(5)).toEqual({ status: 'won', nextLevel: null });
   });
 
   it('rejects invalid level numbers', () => {

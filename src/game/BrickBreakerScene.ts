@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ArcadeAudio } from './ArcadeAudio';
 import { isE2ETestMode } from './e2eMode';
+import { LEVELS } from './levels';
 import { POWER_UP_PRESENTATION, type PowerUpType, type TimedPowerUpType } from './powerUps';
 import {
   createGameState,
@@ -27,6 +28,7 @@ const POWER_UP_TINTS: Record<PowerUpType, number> = {
   wide: 0x54f1d2,
   slow: 0x9e9bff,
   life: 0xff7189,
+  double: 0xffd166,
 };
 
 export type GameStatus = SimulationState['status'];
@@ -287,7 +289,14 @@ export class BrickBreakerScene extends Phaser.Scene {
       }
       const item = this.add
         .text(powerUp.x, powerUp.y, POWER_UP_PRESENTATION[powerUp.type].icon, {
-          color: powerUp.type === 'wide' ? '#54f1d2' : powerUp.type === 'slow' ? '#9e9bff' : '#ff7189',
+          color:
+            powerUp.type === 'wide'
+              ? '#54f1d2'
+              : powerUp.type === 'slow'
+                ? '#9e9bff'
+                : powerUp.type === 'double'
+                  ? '#ffd166'
+                  : '#ff7189',
           fontFamily: 'Arial, sans-serif',
           fontSize: '24px',
           fontStyle: 'bold',
@@ -308,6 +317,7 @@ export class BrickBreakerScene extends Phaser.Scene {
       this.state.level,
       this.state.slowRemainingMs > 0,
       this.state.wideRemainingMs > 0,
+      this.state.doubleRemainingMs > 0,
     ].join(':');
   }
 
@@ -317,7 +327,7 @@ export class BrickBreakerScene extends Phaser.Scene {
       score: this.state.score,
       lives: this.state.lives,
       level: this.state.level,
-      maxLevel: 3,
+      maxLevel: LEVELS.length,
       activePowerUps: getActivePowerUps(this.state),
     } satisfies GameSnapshot);
   }
@@ -387,7 +397,7 @@ export class BrickBreakerScene extends Phaser.Scene {
     this.state.score += this.state.bricks.length * 10;
     this.state.bricks = [];
     const events: SimulationEvent[] = [];
-    if (this.state.level === 3) {
+    if (this.state.level === LEVELS.length) {
       this.state.status = 'won';
       events.push({ type: 'finished', status: 'won' });
     } else {

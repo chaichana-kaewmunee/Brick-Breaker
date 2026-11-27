@@ -10,6 +10,7 @@ import {
   type ReplayInput,
   type ReplaySegment,
 } from '../../src/game/simulation';
+import { LEVELS } from '../../src/game/levels';
 
 declare global {
   interface Window {
@@ -25,6 +26,17 @@ declare global {
 }
 
 async function openGame(page: Page) {
+  page.on('pageerror', (error) =>
+    console.error(`[browser page error] ${error.stack ?? error.message}`),
+  );
+  page.on('console', (message) => {
+    if (message.type() === 'error') console.error(`[browser console error] ${message.text()}`);
+  });
+  page.on('response', (response) => {
+    if (response.status() >= 400) {
+      console.error(`[browser response error] ${response.status()} ${response.url()}`);
+    }
+  });
   await page.goto('/');
   await expect(page.locator('.powerup-title')).toBeVisible();
   await expect
@@ -68,7 +80,28 @@ async function playUntilGameOverUsingMouse(page: Page) {
         box.y + box.height * 0.85,
       );
     }
-    await page.waitForTimeout(30);
+    await page.waitForFunction(
+      (previous) => {
+        const observer = window.__BRICK_BREAKER_E2E_OBSERVER__;
+        if (!observer) return false;
+        const next = observer.getState();
+        return (
+          next.status !== previous.status ||
+          next.score !== previous.score ||
+          next.lives !== previous.lives ||
+          next.ballX !== previous.ballX ||
+          next.ballY !== previous.ballY
+        );
+      },
+      {
+        status: state.status,
+        score: state.score,
+        lives: state.lives,
+        ballX: state.ballX,
+        ballY: state.ballY,
+      },
+      { timeout: 2_000 },
+    );
   }
   throw new Error('The game did not reach a terminal state using mouse controls');
 }
@@ -138,14 +171,14 @@ test('advances through all levels and displays a win without trusting test-hook 
   await openGame(page);
   await startGame(page);
 
-  for (let level = 1; level <= 3; level += 1) {
+  for (let level = 1; level <= LEVELS.length; level += 1) {
     await page.evaluate(() => window.__BRICK_BREAKER_E2E__?.clearLevel());
 
-    if (level < 3) {
+    if (level < LEVELS.length) {
       await expect(page.getByRole('heading', { name: `ผ่านด่าน ${level} แล้ว!` })).toBeVisible();
       await page.getByRole('button', { name: new RegExp(`ไปด่าน ${level + 1}`) }).click();
-      await expect(page.locator('.game-stats strong').nth(2)).toHaveText(
-        `0${level + 1} / 03`,
+      await expect(page.locator('.game-stats strong').nth(3)).toHaveText(
+        `${String(level + 1).padStart(2, '0')} / ${String(LEVELS.length).padStart(2, '0')}`,
       );
       await startGame(page);
     } else {
@@ -153,7 +186,18 @@ test('advances through all levels and displays a win without trusting test-hook 
     }
   }
 
-  await expect(page.locator('.game-stats strong').first()).toHaveText('1400');
+  const expectedScore =
+    LEVELS.reduce(
+      (total, level) =>
+        total + level.layout.reduce(
+          (levelTotal, row) => levelTotal + [...row].filter((cell) => cell === '1').length,
+          0,
+        ),
+      0,
+    ) * 10;
+  await expect(page.locator('.game-stats strong').first()).toHaveText(
+    String(expectedScore).padStart(4, '0'),
+  );
   await expect(page.getByLabel('ชื่อผู้เล่น')).toHaveCount(0);
   await expect(page.getByText('ไม่พบข้อมูลการเล่นที่ตรวจสอบได้')).toBeVisible();
 });
@@ -203,6 +247,36 @@ test('plays to a real game over and saves a server-verified replay through the U
   await expect(
     page.locator('.score-row').filter({ hasText: playerName }).locator('strong'),
   ).toHaveText(savedScore.score.toLocaleString());
+});
+
+test('preserves the local high score after refresh and a lower-scoring run', async ({ page }) => {
+  test.setTimeout(70_000);
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('high-score-seeded') !== 'true') {
+      localStorage.setItem('brick-breaker-high-score', '900');
+      sessionStorage.setItem('high-score-seeded', 'true');
+    }
+  });
+  await openGame(page);
+
+  const highScore = page.locator('.game-stats strong').nth(1);
+  await expect(highScore).toHaveText('0900');
+
+  const finalState = await playUntilGameOverUsingMouse(page);
+  expect(finalState.status).toBe('lost');
+  expect(finalState.score).toBeGreaterThan(0);
+  expect(finalState.score).toBeLessThan(900);
+  await expect(highScore).toHaveText('0900');
+  expect(
+    await page.evaluate(() => localStorage.getItem('brick-breaker-high-score')),
+  ).toBe('900');
+
+  await page.reload();
+  await expect(page.locator('.game-host canvas')).toBeVisible();
+  await expect(page.locator('.game-stats strong').nth(1)).toHaveText('0900');
+  expect(
+    await page.evaluate(() => localStorage.getItem('brick-breaker-high-score')),
+  ).toBe('900');
 });
 
 test('verifies replay scores server-side and rejects incomplete, expired, duplicate, direct, and spam submissions', async ({ page }) => {
@@ -312,4 +386,41 @@ test('toggles sound and keeps the game controls usable on a mobile viewport', as
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   ).toBe(true);
+});
+
+test('switches between Thai and English and persists the selection after refresh', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openGame(page);
+  await expect(page.getByRole('heading', { name: 'พร้อมหรือยัง?' })).toBeVisible();
+
+  const englishButton = page.getByRole('button', { name: 'English' });
+  await englishButton.click();
+  await expect(page.getByRole('heading', { name: 'Ready to play?' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start game' })).toBeVisible();
+  await expect(page.locator('.powerup-title')).toHaveText('POWER-UPS');
+  await expect(englishButton).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe('en');
+  expect(
+    await page.evaluate(() => localStorage.getItem('brick-breaker-language')),
+  ).toBe('en');
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await expect(page.locator('.game-overlay')).toBeHidden();
+  await spawnPowerUp(page, 'double');
+  await expect(page.locator('.powerup-chip.powerup-double')).toHaveText('★ Double Score');
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Ready to play?' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'English' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  await page.getByRole('button', { name: 'ไทย' }).click();
+  await expect(page.getByRole('heading', { name: 'พร้อมหรือยัง?' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'เริ่มเล่น' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe('th');
 });

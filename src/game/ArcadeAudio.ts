@@ -1,4 +1,4 @@
-export type SoundCue = 'brick' | 'power-up' | 'level' | 'win' | 'lose';
+export type SoundCue = 'brick' | 'paddle' | 'power-up' | 'level' | 'win' | 'lose';
 
 interface Tone {
   frequency: number;
@@ -10,6 +10,7 @@ interface Tone {
 
 const CUES: Record<SoundCue, readonly Tone[]> = {
   brick: [{ frequency: 520, endFrequency: 350, delay: 0, duration: 0.065, type: 'sine' }],
+  paddle: [{ frequency: 320, endFrequency: 420, delay: 0, duration: 0.055, type: 'triangle' }],
   'power-up': [{ frequency: 520, endFrequency: 960, delay: 0, duration: 0.18, type: 'triangle' }],
   level: [
     { frequency: 523, delay: 0, duration: 0.14, type: 'triangle' },

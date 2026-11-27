@@ -1,10 +1,12 @@
 # Brick Breaker — Neon Arcade
 
-เกม Brick Breaker แบบเล่นบนเว็บ 3 ด่าน สร้างด้วย React + Phaser, API ด้วย Elysia และเก็บคะแนนใน SQLite ผ่าน Bun
+เกม Brick Breaker แบบเล่นบนเว็บ 5 ด่าน สร้างด้วย React + Phaser, API ด้วย Elysia และเก็บคะแนนใน SQLite ผ่าน Bun
 
-ระหว่างเล่นมีไอเทมดรอป: ขยายแท่นและชะลอลูกบอลชั่วคราว 8 วินาที หรือเพิ่มชีวิต (สูงสุด 5 ดวง)
+ระหว่างเล่นมีไอเทมดรอป: ขยายแท่น ชะลอลูกบอล หรือคูณคะแนน x2 ชั่วคราว 8 วินาที หรือเพิ่มชีวิต (สูงสุด 5 ดวง)
 
 เสียงเอฟเฟกต์สร้างด้วย Web Audio โดยไม่ใช้ไฟล์เสียงภายนอก และปิดเสียงได้จากปุ่มบนหน้าเกม พร้อม particle effects ตอนบล็อกแตกและเก็บไอเทม
+
+หน้าเกมรองรับภาษาไทยและภาษาอังกฤษ เลือกภาษาได้จากปุ่มมุมขวาบน และระบบจะจำภาษาที่เลือกไว้ใน browser
 
 ## คะแนนที่ตรวจสอบจากเซิร์ฟเวอร์
 
@@ -33,16 +35,3 @@ bun run test:e2e
 
 `bun run test:e2e` จะเปิด Chromium, Elysia และ Vite ในโหมดทดสอบ พร้อมใช้ฐานข้อมูลชั่วคราวที่แยกจากคะแนนจริง
 
-## แบ่งงานเป็น Phase
-
-ใช้ Prompt หลักนี้กับ AI coding agent แล้วทำทีละ Phase โดยตรวจผลก่อนเริ่ม Phase ถัดไป:
-
-> สร้างเกม Brick Breaker บนเว็บ โดยใช้ React + TypeScript สำหรับ UI, Phaser สำหรับ gameplay, Bun เป็น runtime, Elysia สำหรับ REST API และ SQLite สำหรับเก็บคะแนน ทำงานทีละ Phase เท่านั้น อ่านโค้ดเดิมก่อนแก้ รักษาขอบเขตของ Phase ปัจจุบัน รันคำสั่งตรวจสอบที่เกี่ยวข้อง แล้วสรุปไฟล์ที่เปลี่ยน ผลตรวจ และ Phase ถัดไป ห้ามข้าม Phase
-
-1. **Foundation:** วางโครงสร้างโปรเจกต์ React/TypeScript, Bun และ Vite ให้รันหน้าเว็บเปล่าได้
-2. **Gameplay:** สร้างเกม Phaser ที่มีลูกบอล แท่น บล็อก การชน คะแนน จำนวนชีวิต เริ่มใหม่ และชนะ/แพ้
-3. **Backend:** ทำ Elysia API สำหรับ health check และ leaderboard พร้อม SQLite, validation และ query แบบ parameterized
-4. **Integration:** เชื่อม React UI กับ Phaser และ API แสดง/ส่งคะแนน พร้อมสถานะ loading และ error
-5. **Polish & verification:** ปรับ responsive UI และ controls, ตรวจ TypeScript, build และทดสอบ API/game flow
-
-โปรเจกต์นี้ทำครบทั้ง 5 Phase เป็น MVP แล้ว

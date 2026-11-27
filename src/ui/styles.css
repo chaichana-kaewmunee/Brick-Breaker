@@ -32,6 +32,11 @@ button { cursor: pointer; }
 .page-shell { width: min(1200px, calc(100% - 64px)); margin: 0 auto; }
 .site-header, .site-footer { display: flex; align-items: center; justify-content: space-between; }
 .site-header { height: 86px; border-bottom: 1px solid var(--line); }
+.header-tools { display: flex; align-items: center; gap: 14px; }
+.language-switch { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 7px; background: rgba(255,255,255,.025); }
+.language-switch button { padding: 5px 8px; border: 0; border-radius: 5px; color: #9ba5bf; background: transparent; font-size: 10px; }
+.language-switch button[aria-pressed="true"] { color: #06120f; background: var(--cyan); font-weight: 700; }
+.language-switch button:focus-visible { outline: 2px solid #f3f5ff; outline-offset: 2px; }
 .brand { display: inline-flex; gap: 12px; align-items: center; color: #f4f6ff; font-size: 13px; font-weight: 800; letter-spacing: 1.4px; text-decoration: none; }
 .brand-mark { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid rgba(84, 241, 210, .55); border-radius: 9px; color: var(--cyan); font-size: 18px; }
 .brand-accent { margin-left: 4px; color: var(--cyan); }
@@ -107,7 +112,9 @@ kbd { display: inline-grid; min-width: 20px; height: 20px; place-items: center; 
 @media (max-width: 520px) {
   .page-shell { width: calc(100% - 24px); }
   .site-header { height: 68px; }
-  .header-note { font-size: 8px; letter-spacing: .8px; }
+  .header-note { display: none; }
+  .header-tools { margin-left: auto; }
+  .language-switch button { padding: 5px 7px; }
   .game-layout { padding-top: 32px; }
   .game-actions { gap: 5px; }
   .game-actions .icon-button { gap: 5px; padding: 8px; }
